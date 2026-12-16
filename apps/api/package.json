@@ -16,31 +16,31 @@
     "db-backup": "tsx scripts/db-backup.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1175.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
     "@detectline/shared": "workspace:*",
     "@fastify/cors": "^11.0.0",
     "@fastify/rate-limit": "^11.3.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@octokit/app": "^16.1.4",
+    "@octokit/app": "^16.1.5",
     "@octokit/core": "^7.0.8",
-    "@octokit/webhooks": "^14.2.0",
-    "better-auth": "^1.7.27",
+    "@octokit/webhooks": "^14.4.0",
+    "better-auth": "^1.7.30",
     "bullmq": "^5.52.0",
     "dotenv": "^16.5.0",
     "drizzle-orm": "^0.45.4",
-    "fastify": "^5.3.0",
+    "fastify": "^5.12.9",
     "ioredis": "^5.6.0",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.6",
     "pg": "^8.16.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@types/node": "^22.20.8",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.15.0",
     "drizzle-kit": "^0.31.0",
     "smee-client": "^5.0.0",
-    "tsx": "^4.19.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.8.0"
   }
 }
