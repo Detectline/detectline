@@ -1,4 +1,4 @@
-# On every PR and push to main: formatting, type checks, ESLint for web, build, api and worker tests,
+# On every PR and push to main or development: formatting, type checks, ESLint for web, build, api and worker tests,
 # and the eval cassette replay (no model calls, no API key needed).
 #
 # No secrets are used and the trigger is pull_request: PRs from forks can't reach any secret.
@@ -8,7 +8,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, development]
 
 permissions:
   contents: read
