@@ -21,7 +21,7 @@
     "@anthropic-ai/sdk": "^1.12.0",
     "@detectline/shared": "workspace:*",
     "axe-core": "4.14.0",
-    "bullmq": "^5.52.0",
+    "bullmq": "^6.7.14",
     "dotenv": "^16.5.0",
     "ioredis": "^5.6.0",
     "playwright": "1.65.1",
