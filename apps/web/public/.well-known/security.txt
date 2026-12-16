@@ -1,0 +1,7 @@
+# Detectline security contact (RFC 9116)
+Contact: mailto:contact@detectline.ai
+Contact: https://detectline.ai/security
+Expires: 2027-11-25T00:00:00.000Z
+Preferred-Languages: en, tr
+Canonical: https://detectline.ai/.well-known/security.txt
+Policy: https://detectline.ai/security

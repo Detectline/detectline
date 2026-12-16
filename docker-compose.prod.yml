@@ -1,0 +1,175 @@
+# Production: web, api, worker, PostgreSQL and Redis behind Caddy (optionally behind Cloudflare).
+# Only Caddy is exposed (80, 443); every other service stays on the internal Docker network.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Values come from .env in the repository root (template: .env.production.example).
+# Staging and production use this same file; they differ only in .env (docs/ARCHITECTURE.md).
+#
+# Images: deploy/deploy.sh pulls the image CI pushed to GHCR by IMAGE_TAG (the same image in both
+# environments). Without IMAGE_TAG it's "local" and "up -d --build" builds the images on the server.
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN must be set in .env}
+      # "noindex, nofollow" on staging keeps it out of search engines
+      X_ROBOTS_TAG: ${X_ROBOTS_TAG:-all}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # TLS certificate, e.g. a Cloudflare Origin Certificate (not in git, created on the server)
+      - ./deploy/certs:/etc/caddy/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+  web:
+    image: ${IMAGE_REGISTRY:-ghcr.io/detectline}/detectline-web:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_URL: http://api:4000
+        NEXT_PUBLIC_SITE_URL: ${WEB_ORIGIN:-https://detectline.ai}
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:4000
+      # Secret path of the admin panel (/admin/<key>); same value as the api's (.env)
+      ADMIN_URL_KEY: ${ADMIN_URL_KEY:-}
+      # Cloudflare Web Analytics site token; empty: no analytics
+      CF_ANALYTICS_TOKEN: ${CF_ANALYTICS_TOKEN:-}
+    depends_on:
+      - api
+
+  api:
+    image: ${IMAGE_REGISTRY:-ghcr.io/detectline}/detectline-api:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # The GitHub App private key is read from a file (deploy/secrets/github-app.pem, not in git)
+      GITHUB_APP_PRIVATE_KEY_FILE: /run/secrets/github-app.pem
+      # Connection addresses are set here, not in .env
+      DATABASE_URL: postgres://detectline:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/detectline
+      REDIS_URL: redis://redis:6379
+      PORT: "4000"
+      # Requests arrive through Caddy and web; the client IP comes from Caddy's X-Real-IP (client-ip.ts)
+      TRUST_PROXY: "true"
+      SCREENSHOTS_DIR: /repo/apps/api/data/screenshots
+      TRACES_DIR: /repo/apps/api/data/traces
+      VIDEOS_DIR: /repo/apps/api/data/videos
+    volumes:
+      - ./deploy/secrets:/run/secrets:ro
+      - api_screenshots:/repo/apps/api/data/screenshots
+      - api_traces:/repo/apps/api/data/traces
+      - api_videos:/repo/apps/api/data/videos
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: ${IMAGE_REGISTRY:-ghcr.io/detectline}/detectline-worker:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    # Reaps orphaned browser processes of crashed tests (run-process.ts)
+    init: true
+    # A deploy lets running tests finish (apps/worker/src/shutdown.ts): RUN_TIMEOUT_MS (5 min) + 2 min
+    # wait + 30 s report. Raise it with RUN_TIMEOUT_MS (.env: WORKER_STOP_GRACE)
+    stop_grace_period: ${WORKER_STOP_GRACE:-8m}
+    # Not the whole .env: the worker opens untrusted sites, so it only sees its own settings.
+    # Entries without a value are taken from .env (and left out when unset). A new variable the
+    # worker reads must be added here too (apps/worker/src/compose-env.test.ts checks).
+    environment:
+      REDIS_URL: redis://redis:6379
+      API_URL: http://api:4000
+      INTERNAL_API_TOKEN:
+      ANTHROPIC_MODEL:
+      AGENT_MAX_STEPS:
+      MAX_RUN_COST_USD:
+      RUN_TIMEOUT_MS:
+      WORKER_CONCURRENCY:
+      STEP_CACHE_ENABLED:
+      STEP_CACHE_TTL_SECONDS:
+      PAGE_DIFF_ENABLED:
+      PAGE_DIFF_SHARE:
+      ARIA_REFS_ENABLED:
+      PREVIEW_READY_TIMEOUT_MS:
+      PERF_METRICS_ENABLED:
+      BRIEF_MESSAGES_ENABLED:
+      REPRO_CHECK_ENABLED:
+      BASELINE_COMPARE_ENABLED:
+      AXE_AUDIT_ENABLED:
+      DOUBLE_SUBMIT_PROBE_ENABLED:
+      TRAINING_TRACE_ENABLED:
+      VISUAL_SNAPSHOTS:
+      # Masked video of tests that find a problem or can't finish, uploaded to the api (kept 14 days)
+      RUN_VIDEO_ENABLED: "true"
+    # Chromium tabs crash with the default 64 MB /dev/shm; 1 GB of shared memory is required.
+    shm_size: 1gb
+    # Lower it on a small server (.env: WORKER_MEM_LIMIT=2g)
+    mem_limit: ${WORKER_MEM_LIMIT:-3g}
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: detectline
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: detectline
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U detectline"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    # The queue (BullMQ) lives here: every write is appended to disk (fsync every second), so a crash
+    # doesn't lose approved tests. noeviction: jobs are never dropped when memory is full
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--appendfsync",
+        "everysec",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:
+  api_screenshots:
+  api_traces:
+  api_videos:

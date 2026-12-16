@@ -1,0 +1,28 @@
+{
+  "name": "@detectline/cli",
+  "version": "0.1.0",
+  "description": "Start Detectline tests from your terminal or CI and wait for the result.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "detectline": "./bin/detectline.mjs"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "homepage": "https://detectline.ai/docs#api",
+  "keywords": [
+    "detectline",
+    "qa",
+    "testing",
+    "playwright",
+    "ci"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

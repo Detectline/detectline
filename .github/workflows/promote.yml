@@ -1,0 +1,162 @@
+# Manual: ship a commit to production (or staging again), or roll back to the previous release.
+# Actions > Promote / rollback > Run workflow. Setup: docs/ARCHITECTURE.md.
+#
+# Only commits that ran on staging reach production: deploy.yml's staging job writes a record
+# (task=staging-check) for every successful deploy and this workflow looks for it. The production
+# environment requires approval (Settings > Environments > production > Required reviewers).
+name: Promote / rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: deploy or rollback (back to the previous successful release)
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      target:
+        description: Environment
+        type: choice
+        options: [production, staging]
+        default: production
+      sha:
+        description: Commit (40 characters). Empty means the last one on staging for production, main's tip for staging
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-${{ inputs.target }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/detectline
+
+jobs:
+  verify:
+    name: Verify commit
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+      deployments: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TARGET: ${{ inputs.target }}
+      INPUT_SHA: ${{ inputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Resolve commit
+        id: sha
+        run: |
+          # Does the commit have a successful staging record (latest state success)?
+          staging_ok() {
+            local id
+            for id in $(gh api "repos/${{ github.repository }}/deployments?environment=staging&task=staging-check&sha=$1" --jq '.[].id'); do
+              [ "$(gh api "repos/${{ github.repository }}/deployments/$id/statuses?per_page=1" --jq '.[0].state')" = success ] && return 0
+            done
+            return 1
+          }
+          sha="$INPUT_SHA"
+          if [ -z "$sha" ] && [ "$TARGET" = production ]; then
+            for c in $(gh api "repos/${{ github.repository }}/deployments?environment=staging&task=staging-check&per_page=30" --jq '.[].sha'); do
+              if staging_ok "$c"; then sha="$c"; break; fi
+            done
+            [ -n "$sha" ] || { echo "::error::no successful staging deploy recorded"; exit 1; }
+          fi
+          [ -n "$sha" ] || sha="$(git rev-parse origin/main)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::invalid commit: '$sha' (expected 40 characters)"; exit 1; }
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main"; exit 1; }
+          if [ "$TARGET" = production ] && ! staging_ok "$sha"; then
+            echo "::error::$sha didn't run successfully on staging; deploy to staging first"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "### $TARGET ← \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Images exist
+        run: |
+          for s in api web worker; do
+            docker buildx imagetools inspect "$REGISTRY/detectline-$s:sha-${{ steps.sha.outputs.sha }}" >/dev/null \
+              || { echo "::error::no $s image (did deploy.yml run for this commit?)"; exit 1; }
+          done
+      - uses: sigstore/cosign-installer@v4
+      # Images must be built and signed by deploy.yml in this repo, from main: an image pushed to GHCR
+      # any other way never reaches production
+      - name: Signatures
+        run: |
+          for s in api web worker; do
+            cosign verify "$REGISTRY/detectline-$s:sha-${{ steps.sha.outputs.sha }}" \
+              --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/deploy.yml@refs/heads/main" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null \
+              || { echo "::error::couldn't verify the signature of the $s image (it may be an old commit built before signing)"; exit 1; }
+          done
+          echo "Signatures verified for api, web and worker." >> "$GITHUB_STEP_SUMMARY"
+
+  run:
+    name: ${{ inputs.action }} → ${{ inputs.target }}
+    needs: verify
+    # verification is skipped on rollback
+    if: >-
+      always() &&
+      (needs.verify.result == 'success' || (inputs.action == 'rollback' && needs.verify.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.target }}
+      url: ${{ inputs.target == 'production' && (vars.PRODUCTION_URL || 'https://detectline.ai') || (vars.STAGING_URL || 'https://staging.detectline.ai') }}
+    permissions:
+      contents: read
+      packages: read
+      deployments: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SHA: ${{ needs.verify.outputs.sha }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Start deployment record
+        id: record
+        if: inputs.action == 'deploy'
+        run: |
+          id=$(jq -n --arg ref "$SHA" --arg env "$TARGET" '{ref: $ref, environment: $env,
+                task: ($env + "-check"), auto_merge: false, required_contexts: [],
+                production_environment: ($env == "production")}' \
+            | gh api "repos/${{ github.repository }}/deployments" --input - --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          gh api "repos/${{ github.repository }}/deployments/$id/statuses" -f state=in_progress >/dev/null
+      - name: ${{ inputs.action }}
+        run: |
+          if [ "${{ inputs.action }}" = rollback ]; then
+            .github/scripts/remote-deploy.sh rollback
+          else
+            .github/scripts/remote-deploy.sh deploy "$SHA"
+          fi
+          .github/scripts/remote-deploy.sh status >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Finish deployment record
+        if: always() && steps.record.outputs.id
+        run: |
+          state=${{ job.status == 'success' && 'success' || 'failure' }}
+          gh api "repos/${{ github.repository }}/deployments/${{ steps.record.outputs.id }}/statuses" \
+            -f state="$state" >/dev/null

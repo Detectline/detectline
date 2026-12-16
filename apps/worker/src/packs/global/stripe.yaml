@@ -1,0 +1,90 @@
+provider: stripe
+
+# Stripe.js forms are iframes from js.stripe.com; Stripe Checkout opens on checkout.stripe.com and
+# 3D Secure comes through hooks.stripe.com. m.stripe.network is the hidden iframe Stripe.js adds to
+# every page.
+detect:
+  repo: ["stripe", "STRIPE_SECRET_KEY", "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"]
+  page: ["js.stripe.com", "checkout.stripe.com"]
+  urls: ["js.stripe.com", "checkout.stripe.com", "hooks.stripe.com", "m.stripe.network"]
+
+# Test keys start with pk_test_, Checkout sessions with cs_test_ (live: pk_live_, cs_live_).
+environment:
+  sandbox: ["pk_test_[A-Za-z0-9]", "cs_test_[A-Za-z0-9]"]
+  live: ["pk_live_[A-Za-z0-9]", "cs_live_[A-Za-z0-9]"]
+
+# Sources: https://docs.stripe.com/testing (test cards, expiry and CVC), the "Complete authentication" /
+# "Fail authentication" buttons of the 3D Secure test window (Stripe test mode).
+knowledge: |
+  - Stripe card fields are inside iframes from js.stripe.com. Some shops show one iframe for the whole card (Card Element or Payment Element), others one iframe per field (number, expiry, CVC). Use switch_to_frame for each iframe you type in, then switch back to "main" to press the shop's pay button.
+  - Stripe Checkout is a separate Stripe page (checkout.stripe.com) with email, card details, cardholder name, country and postal code. Fill every visible field; any postal code works in test mode.
+  - Get card data with get_test_card. Any future expiry (for example 12/34) and any 3-digit CVC work in test mode; real cards are rejected there.
+  - If Stripe Link offers to save the card or asks for a phone code, skip it and pay with the card details.
+  - 3D Secure in test mode opens a Stripe window (an iframe inside a modal) with "Complete authentication" and "Fail authentication" buttons. No code is needed, so do not call get_otp. Click "Complete authentication" unless you are testing a failure.
+  - A declined card shows Stripe's message in the form (for example "Your card was declined." or "Your card has insufficient funds."). The shop must not confirm the order and should let the customer try again.
+  - After payment Stripe returns the customer to the shop's success page. Stripe confirms the payment to the shop's server separately (webhook), so an order page may show the payment as pending for a moment. Reload it once before reporting that the order is unpaid.
+
+checks:
+  - "The shop shows an order confirmation although Stripe declined the card or 3D Secure failed."
+  - "The amount Stripe charges (on Stripe Checkout or the confirmation) differs from the cart or order total."
+  - "The pay button stays disabled or does nothing after the card details are filled in."
+  - "After returning from Stripe the cart is lost, the customer is signed out or the success page shows an error."
+  - "Clicking pay twice, or reloading the success page, places a second order."
+
+# Official Stripe test cards: https://docs.stripe.com/testing
+test_cards:
+  success:
+    number: "4242424242424242"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Approved (Visa) without 3D Secure."
+  3ds:
+    number: "4000000000003220"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: 'Approved after 3D Secure: click "Complete authentication" in the Stripe window.'
+  3ds_failed:
+    number: "4000008400001629"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: '3D Secure opens; after "Complete authentication" the payment is still declined (card_declined). The order must not be confirmed.'
+  insufficient_funds:
+    number: "4000000000009995"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Declined: insufficient funds. The order must not be confirmed."
+  do_not_honour:
+    number: "4000000000000002"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Declined: generic decline (card_declined). The order must not be confirmed."
+  expired_card:
+    number: "4000000000000069"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Declined: expired card. The order must not be confirmed."
+  invalid_cvc:
+    number: "4000000000000127"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Declined: incorrect CVC. The order must not be confirmed."
+  lost_card:
+    number: "4000000000009987"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Declined: lost card. A generic decline message is correct."
+  general_error:
+    number: "4000000000000119"
+    expiry: "12/34"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Declined: processing error. The shop should show an error and let the customer retry."
+# The 3D Secure test window asks for no code (buttons): no otp field on purpose.

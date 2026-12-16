@@ -1,0 +1,134 @@
+provider: iyzico
+
+# How we tell this provider is used in the project/on the page.
+# Checkout Form adds a script from sandbox-static.iyzipay.com / static.iyzipay.com and a
+# <div id="iyzipay-checkout-form" class="responsive|popup"> to the page; with the iframe or redirect
+# option the form opens from iyzipay.com (dev.iyzipay.com, Checkout Form).
+detect:
+  repo: ["iyzipay", "IYZICO_API_KEY"]
+  page: ["iyzipay", "iyzico"]
+  urls: ["iyzipay.com", "iyzico.com"]
+
+# Sandbox addresses start with "sandbox-" (sandbox-api / sandbox-static.iyzipay.com);
+# the live environment is api.iyzipay.com and static.iyzipay.com.
+environment:
+  sandbox: ["sandbox-[a-z0-9-]+\\.iyzipay\\.com"]
+  live: ["(?<![a-z0-9-])(?:api|static)\\.iyzipay\\.com"]
+
+# Knowledge added to the agent's prompt. Sources: the docs.iyzico.com "Test ve Doğrulama" scenario
+# list, docs.iyzico.com/en/add-ons/test-cards, dev.iyzipay.com Checkout Form and 3DS.
+knowledge: |
+  - iyzico's card form appears in one of these ways: embedded in the page (an element with id "iyzipay-checkout-form"), as a popup overlay on the page, inside an iframe from iyzipay.com, or on a separate iyzico page the shop redirects to. Some shops use their own card form instead (iyzico Direct API). Use switch_to_frame when the form is in an iframe.
+  - Get card data with get_test_card. Fill every field: card holder name, card number, expiry (MM/YY) and CVC. Any future expiry and any CVC of the right length work in the sandbox; real cards are rejected there.
+  - After the card number is typed, iyzico looks up the card and may show installment options ("Taksit"). Single payment ("Tek Çekim") must charge exactly the order total. Installments may cost more (interest, "vade farkı"); do not report that as a bug unless the shop promises interest-free installments. Debit cards get no installments.
+  - Skip the "iyzico ile Öde" (pay with an iyzico account) option and pay by card; it needs an iyzico account login.
+  - 3D Secure: the sandbox opens a page titled "iyzico Mock 3D-Secure Processing Page" (or a bank-style code page). Type the code from get_otp and submit. Any other code (for example 000000) must fail.
+  - After payment iyzico sends the customer back to the shop's callback page, which must show the real result: an order confirmation with the right amount for an approved card, and a clear failure message for a declined card.
+  - To test a declined payment, use one of the declined scenarios of get_test_card. The shop must not confirm the order, should keep the cart so the customer can try another card, and should explain the problem (for example "insufficient funds"). For lost, stolen or fraud cards a generic decline message is correct.
+  - If the shop shows an iyzico error such as "Invalid signature", "api key" or an error code like 1000 or 1001 before any card is charged, the preview's iyzico keys or environment are wrong. Report it as a configuration problem of the preview.
+
+# Given to the agent as a checklist when a test breaks and at the payment step (English)
+checks:
+  - "The shop shows an order confirmation although the card was declined or 3D Secure failed."
+  - "The amount charged by iyzico (single payment) differs from the cart or order total."
+  - "The installment options or amounts do not update after the cart total changes."
+  - "After returning from 3D Secure the customer is signed out, the cart is lost or the page shows an error."
+  - "Clicking pay twice, or reloading the result page, places a second order."
+  - "The callback page is unreachable or points to another environment (for example production instead of the preview)."
+
+# Official iyzico sandbox test cards (https://docs.iyzico.com/en/add-ons/test-cards and the
+# "Test ve Doğrulama" scenario list). Any future expiry date, any CVC.
+test_cards:
+  success:
+    number: "5528790000000008"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Approved (Halkbank Mastercard credit card). Single payment or installments."
+  3ds:
+    number: "5528790000000008"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Approved after 3D Secure: type the get_otp code on the verification page."
+  debit:
+    number: "5890040000000016"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Approved (Akbank Mastercard debit card) with single payment only. Installments are refused for debit cards."
+  foreign_card:
+    number: "5400010000000004"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Approved if the merchant accepts foreign cards, otherwise declined with a message saying foreign cards are not accepted."
+  amex:
+    number: "374427000000003"
+    expiry: "12/30"
+    cvc: "1234"
+    holder: "Ayşe Yılmaz"
+    expect: "Approved (Garanti American Express, 4-digit CVC)."
+  troy:
+    number: "9792030000000000"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Approved (QNB Troy credit card)."
+  insufficient_funds:
+    number: "4111111111111129"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Declined: not sufficient funds (error 10051). The order must not be confirmed."
+  do_not_honour:
+    number: "4129111111111111"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Declined by the bank: do not honour (error 10005). The order must not be confirmed."
+  expired_card:
+    number: "4125111111111115"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Declined: expired card (error 10054). The order must not be confirmed."
+  invalid_cvc:
+    number: "4124111111111116"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Declined: invalid CVC (error 10084). The order must not be confirmed."
+  fraud_suspect:
+    number: "4121111111111119"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Declined: fraud suspected (error 10034). A generic decline message is correct."
+  lost_card:
+    number: "4127111111111113"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Declined: lost card (error 10041). A generic decline message is correct."
+  general_error:
+    number: "4130111111111118"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "Declined with a general bank error. The order must not be confirmed."
+  3ds_failed:
+    number: "4131111111111117"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "3D Secure verification fails (mdStatus 0), so the payment is not taken. The order must not be confirmed."
+  3ds_init_failed:
+    number: "4151111111111112"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Ayşe Yılmaz"
+    expect: "3D Secure cannot start, no bank page opens. The shop must show an error and must not confirm the order."
+
+# Official iyzico sandbox 3D Secure SMS verification code ("Test ve Doğrulama", TC-3DS-01)
+otp: "283126"

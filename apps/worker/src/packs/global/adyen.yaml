@@ -1,0 +1,99 @@
+provider: adyen
+
+# Adyen Web Drop-in / Components card fields are iframes from checkoutshopper-{test|live}.adyen.com
+# (securedfields). Pay by Link opens on test.adyen.link / eu.adyen.link, Hosted Checkout on
+# checkoutshopper-*.adyen.com.
+detect:
+  repo: ["@adyen/adyen-web", "@adyen/api-library", "ADYEN_API_KEY", "ADYEN_CLIENT_KEY"]
+  page: ["adyen.com/checkoutshopper", "adyen-checkout", "adyen.link"]
+  urls: ["checkoutshopper-test.adyen.com", "checkoutshopper-live", "adyen.link"]
+
+# Test environment: checkoutshopper-test.adyen.com, client key starts with test_;
+# live: checkoutshopper-live[-us|-au|-apse|-in].adyen.com, client key live_.
+environment:
+  sandbox: ["checkoutshopper-test\\.adyen\\.com", "test\\.adyen\\.link"]
+  live: ["checkoutshopper-live(?:-[a-z]+)?\\.adyen\\.com"]
+
+# Sources: docs.adyen.com/development-resources/test-cards-and-credentials/test-card-numbers,
+# docs.adyen.com/development-resources/testing/3d-secure-2-authentication (password "password"),
+# docs.adyen.com/development-resources/testing/result-codes (decline reason via cardholder name).
+knowledge: |
+  - Adyen card fields (Drop-in or Components) are separate iframes from checkoutshopper-test.adyen.com for card number, expiry and security code. Use switch_to_frame for each, then switch back to "main" for the cardholder name (if shown) and the shop's pay button.
+  - Get card data with get_test_card. Adyen test cards use expiry 03/30 and security code 737 (7373 for American Express). Real cards are rejected in the test environment.
+  - Adyen decides some test results from the cardholder name: get_test_card returns the name to type (for example NOT_ENOUGH_BALANCE). This only works when the form has a cardholder name field; if it has none, test only the approved and 3D Secure scenarios.
+  - 3D Secure 2 opens a challenge window (an iframe in a modal). Type the password from get_otp ("password") and submit. Any other value fails the challenge.
+  - Drop-in may also list local methods (iDEAL, Bancontact, Klarna, PayPal, Alipay). In the test environment these redirect to an Adyen simulator page where you pick the result (for example "Authorised", "Refused" or "Cancelled"). Use it to test both outcomes, then check what the shop shows after it sends the customer back.
+  - After payment Adyen returns the customer to the shop (returnUrl). The shop may show "processing" until Adyen's webhook arrives; reload once before reporting that an order is unpaid.
+
+checks:
+  - "The shop shows an order confirmation although Adyen refused the payment or 3D Secure failed."
+  - "The amount Adyen charges differs from the cart or order total, or the currency is wrong."
+  - "After a refused payment the shop does not let the customer try again with another card or method."
+  - "Returning from a redirect method (iDEAL, Klarna, PayPal) loses the cart, signs the customer out or shows an error."
+  - "Clicking pay twice, or reloading the result page, places a second order."
+
+# Official Adyen test cards. Expiry 03/30, CVC 737 (Amex 7373). Decline scenarios via cardholder name.
+test_cards:
+  success:
+    number: "4111111111111111"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "Jane Doe"
+    expect: "Approved (Visa)."
+  3ds:
+    number: "4917610000000000"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "Jane Doe"
+    expect: 'Approved after the 3D Secure 2 challenge: type the get_otp password ("password") and submit.'
+  3ds_failed:
+    number: "4917610000000000"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "Jane Doe"
+    expect: "3D Secure 2 challenge opens: type any wrong password (for example wrong123). The payment is refused and the order must not be confirmed."
+  amex:
+    number: "370000000000002"
+    expiry: "03/30"
+    cvc: "7373"
+    holder: "Jane Doe"
+    expect: "Approved (American Express, 4-digit security code)."
+  insufficient_funds:
+    number: "4111111111111111"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "NOT_ENOUGH_BALANCE"
+    expect: "Refused: not enough balance (type the cardholder name exactly). The order must not be confirmed."
+  do_not_honour:
+    number: "4111111111111111"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "DECLINED"
+    expect: "Refused by the issuer (type the cardholder name exactly). The order must not be confirmed."
+  expired_card:
+    number: "4111111111111111"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "CARD_EXPIRED"
+    expect: "Refused: expired card (type the cardholder name exactly). The order must not be confirmed."
+  invalid_cvc:
+    number: "4111111111111111"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "CVC_DECLINED"
+    expect: "Refused: CVC declined (type the cardholder name exactly). The order must not be confirmed."
+  fraud_suspect:
+    number: "4111111111111111"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "FRAUD"
+    expect: "Refused as fraud (type the cardholder name exactly). A generic decline message is correct."
+  general_error:
+    number: "4111111111111111"
+    expiry: "03/30"
+    cvc: "737"
+    holder: "ERROR"
+    expect: "Error from the acquirer (type the cardholder name exactly). The shop should show an error and let the customer retry."
+
+# 3D Secure 2 web challenge password (official): "password"
+otp: "password"

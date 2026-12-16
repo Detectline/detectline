@@ -1,0 +1,13 @@
+# Kept out of Docker images
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+.git
+.env
+.env.*
+!.env.example
+apps/worker/artifacts
+apps/api/data
+playwright-report
+test-results

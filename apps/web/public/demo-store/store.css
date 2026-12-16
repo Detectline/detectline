@@ -1,0 +1,187 @@
+/* Detectline demo store: a small shop with one planted bug, used for the first test. */
+:root {
+  --ink: #1d2433;
+  --muted: #5d6677;
+  --line: #dde1e8;
+  --accent: #2f5d50;
+  --bg: #fbfbf8;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+header a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.banner {
+  background: #fff6da;
+  border-bottom: 1px solid #efe1ae;
+  padding: 8px 24px;
+  font-size: 14px;
+  color: #6b5a1c;
+}
+main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+h1 {
+  font-size: 28px;
+  margin: 0 0 20px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 20px;
+}
+.product {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+}
+.product .swatch {
+  height: 120px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+.product h2 {
+  font-size: 18px;
+  margin: 0 0 4px;
+}
+.price {
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+button,
+.button {
+  font: inherit;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 16px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+button.secondary {
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #8fb8ab;
+  outline-offset: 2px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+th,
+td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+td.num,
+th.num {
+  text-align: right;
+}
+input[type="number"] {
+  width: 64px;
+}
+input {
+  font: inherit;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.summary {
+  margin-top: 24px;
+  max-width: 360px;
+  margin-left: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+}
+.summary dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 16px;
+  margin: 0 0 16px;
+}
+.summary dt {
+  color: var(--muted);
+}
+.summary dd {
+  margin: 0;
+  text-align: right;
+}
+.summary .total {
+  font-weight: 700;
+  color: var(--ink);
+}
+.rules {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 24px;
+}
+.coupon {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+form.checkout {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+}
+label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.empty {
+  color: var(--muted);
+}
+.notice {
+  color: var(--accent);
+  font-size: 14px;
+}
+.summary .row {
+  display: contents;
+}
+.coupon input {
+  flex: 1;
+  min-width: 0;
+}

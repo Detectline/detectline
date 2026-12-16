@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Cart · Fernhill demo store</title>
+    <link rel="stylesheet" href="store.css" />
+    <script src="store.js" defer></script>
+  </head>
+  <body>
+    <p class="banner">
+      This is a demo store for trying Detectline. Nothing here is real and no payment is taken.
+    </p>
+    <header>
+      <a class="brand" href="index.html">Fernhill</a
+      ><a href="cart.html">Cart (<span id="cart-count">0</span>)</a>
+    </header>
+    <main>
+      <h1>Your cart</h1>
+      <p id="cart-empty" class="empty">
+        Your cart is empty. <a href="index.html">Go to the shop</a>
+      </p>
+      <div id="cart-full" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th class="num">Price</th>
+              <th class="num">Quantity</th>
+              <th class="num">Line total</th>
+            </tr>
+          </thead>
+          <tbody id="cart-body"></tbody>
+        </table>
+        <div class="summary">
+          <form id="coupon-form" class="coupon">
+            <input
+              id="coupon"
+              aria-label="Coupon code"
+              placeholder="Coupon code"
+              autocomplete="off"
+            />
+            <button class="secondary" type="submit">Apply</button>
+          </form>
+          <p id="coupon-note" class="notice" role="status"></p>
+          <dl>
+            <dt>Subtotal</dt>
+            <dd id="subtotal"></dd>
+            <div id="discount-row" class="row">
+              <dt>Discount</dt>
+              <dd id="discount"></dd>
+            </div>
+            <dt>VAT (20%)</dt>
+            <dd id="vat"></dd>
+            <dt>Shipping</dt>
+            <dd id="shipping"></dd>
+            <dt class="total">Total</dt>
+            <dd class="total" id="total"></dd>
+          </dl>
+          <a class="button" href="checkout.html">Go to checkout</a>
+        </div>
+        <p class="rules">
+          Coupon TEST10 takes 10% off the subtotal. VAT is 20% of the subtotal after the discount;
+          shipping is not taxed. Shipping is $5.90, free when the subtotal is $100 or more.
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+# Status page: a Cloudflare Worker (page + /api/status + per-minute checks).
+# Deploy: create the D1 database, set database_id and the secrets below, then `wrangler deploy`
+
+name = "detectline-status"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+
+# Static page: requests for existing files are served directly, the rest reach the Worker (/api/status)
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "detectline-status"
+# The id from `wrangler d1 create detectline-status` on Cloudflare.
+# Any value works locally (wrangler dev).
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+SITE_URL = "https://detectline.ai"
+STATUS_API_URL = "https://detectline.ai/api/status"
+ANTHROPIC_STATUS_URL = "https://status.anthropic.com/api/v2/status.json"
+GITHUB_STATUS_URL = "https://www.githubstatus.com/api/v2/status.json"
+ALERT_FROM = "Detectline Status <status@detectline.ai>"
+# Secrets (wrangler secret put): ALERT_EMAIL, RESEND_API_KEY.
+# Without both, no alert emails are sent.

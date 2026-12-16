@@ -1,0 +1,47 @@
+provider: mollie
+
+# Mollie Components card fields are iframes from js.mollie.com; Mollie Checkout (payment method
+# selection, iDEAL, Bancontact, Klarna...) opens under mollie.com/checkout.
+detect:
+  repo: ["@mollie/api-client", "mollie/mollie-api-php", "MOLLIE_API_KEY"]
+  page: ["js.mollie.com", "mollie.com/checkout"]
+  urls: ["js.mollie.com", "mollie.com/checkout", "mollie.com/paymentscreen"]
+
+# In test mode Mollie opens a test screen instead of the real payment page (test-mode in the address);
+# Components start with testmode: true. Live/test is decided by the server-side key (test_ / live_) and
+# can't be reliably told from the page: there's deliberately no live pattern.
+environment:
+  sandbox: ["mollie\\.com/checkout/test-mode", "testmode\\s*:\\s*true"]
+  live: []
+
+# Sources: docs.mollie.com/overview/testing (test cards, the test mode screen, EUR magic amounts),
+# docs.mollie.com/components/testing.
+knowledge: |
+  - In test mode Mollie replaces its real payment pages with a test screen. For every method (card, iDEAL, Bancontact, Klarna, PayPal, SEPA...) you choose the result there: pick "Paid" for a successful payment, or "Failed", "Canceled" or "Expired" to test failures. Then click continue; Mollie sends the customer back to the shop.
+  - Card fields from Mollie Components are iframes from js.mollie.com (number, holder, expiry, CVC). Use switch_to_frame for each, then switch back to "main" for the shop's pay button. Get card data with get_test_card; any future expiry and any CVC work in test mode.
+  - Mollie test cards do not decide the result by themselves. Declines are chosen on the test screen, so get_test_card only offers approved cards for Mollie. Do not try other card numbers to force a decline.
+  - Only EUR is supported for Mollie test payments. A shop that charges another currency in test mode may get an error from Mollie; report it as a configuration problem of the preview, not as a shop bug.
+  - When Checkout offers several methods and a payment fails or is canceled, Mollie may bring the customer back to its method list instead of the shop. That is normal; the shop must still not confirm the order.
+  - Mollie confirms the result to the shop's server with a webhook. If the order page says "pending" right after returning, reload it once before reporting it.
+
+checks:
+  - "The shop shows an order confirmation after the payment was set to Failed, Canceled or Expired on Mollie's test screen."
+  - "The amount on Mollie's page differs from the cart or order total."
+  - "After a failed or canceled payment the cart is emptied and the customer cannot try again."
+  - "After returning from Mollie the order stays pending forever, the customer is signed out or the page shows an error."
+  - "Clicking pay twice, or reloading the return page, places a second order."
+
+# Official Mollie test cards (expiry and CVC don't matter). The result is picked on the test screen.
+test_cards:
+  success:
+    number: "2223000010479399"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: 'Mastercard. On Mollie''s test screen choose "Paid" for an approved payment; choose "Failed" or "Canceled" to test a failure.'
+  amex:
+    number: "378282246310005"
+    expiry: "12/30"
+    cvc: "1234"
+    holder: "Jane Doe"
+    expect: 'American Express (4-digit CVC). The result is chosen on Mollie''s test screen ("Paid" for approved).'

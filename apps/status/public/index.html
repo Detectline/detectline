@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Status · Detectline</title>
+    <meta
+      name="description"
+      content="Live status of Detectline: the web application, GitHub integration and test runs."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Poppins:wght@500&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <noscript
+      ><style>
+        .shell {
+          visibility: visible !important;
+        }
+        .loading {
+          display: none !important;
+        }
+      </style></noscript
+    >
+    <script type="module" src="app.js"></script>
+    <script type="module" src="silk.js"></script>
+  </head>
+  <body>
+    <div class="loading" aria-hidden="true"></div>
+    <div class="silk" aria-hidden="true"><canvas></canvas></div>
+    <div class="shell">
+      <header class="head">
+        <div class="head__bar wrap">
+          <a class="brand" href="https://detectline.ai" aria-label="Detectline home">
+            <img src="brand/logo-light.png" alt="detectline" width="140" height="24" />
+          </a>
+          <a class="visit" href="https://detectline.ai">
+            Visit detectline.ai
+            <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+              <path
+                d="M5 11L11 5M6 5h5v5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </a>
+        </div>
+      </header>
+
+      <main class="wrap">
+        <section class="box overall" id="overall" aria-live="polite"></section>
+
+        <section class="box" aria-labelledby="uptime-title">
+          <div class="box__head">
+            <h2 id="uptime-title">Service uptime</h2>
+            <div class="range">
+              <button class="range__btn" id="prev" type="button" aria-label="Earlier days">
+                <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                  <path
+                    d="M10 3L5 8l5 5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <span id="range"></span>
+              <button class="range__btn" id="next" type="button" aria-label="Later days">
+                <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                  <path
+                    d="M6 3l5 5-5 5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="services"></div>
+        </section>
+
+        <section class="box" aria-labelledby="history-title">
+          <div class="box__head">
+            <h2 id="history-title">Incidents</h2>
+            <span class="box__note">Last 90 days</span>
+          </div>
+          <ul class="history" id="history"></ul>
+        </section>
+      </main>
+
+      <footer class="foot">
+        <div class="foot__inner wrap">
+          <div>
+            <p class="foot__brand">
+              Detectline <span>© <span id="year"></span></span>
+            </p>
+            <p class="foot__tag">Real-time service health and uptime for Detectline.</p>
+          </div>
+          <nav class="foot__links" aria-label="Detectline">
+            <a href="https://detectline.ai">Home</a>
+            <a href="https://detectline.ai/dashboard">Dashboard</a>
+            <a href="https://detectline.ai/docs">Docs</a>
+            <a href="https://detectline.ai/privacy">Privacy</a>
+            <a href="https://detectline.ai/contact">Support</a>
+          </nav>
+        </div>
+      </footer>
+    </div>
+    <div class="tip" id="tip" role="tooltip" hidden></div>
+  </body>
+</html>

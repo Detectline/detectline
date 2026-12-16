@@ -1,0 +1,66 @@
+provider: razorpay
+
+# Razorpay Checkout lives in a modal (iframe) opened by checkout.razorpay.com/v1/checkout.js; card, UPI,
+# netbanking and wallet options are there.
+detect:
+  repo: ["razorpay", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]
+  page: ["checkout.razorpay.com", "razorpay"]
+  urls: ["checkout.razorpay.com", "api.razorpay.com"]
+
+# The key id starts with rzp_test_ in test mode and rzp_live_ in live mode, and is visible on the page
+# (in the Checkout options).
+environment:
+  sandbox: ["rzp_test_[A-Za-z0-9]"]
+  live: ["rzp_live_[A-Za-z0-9]"]
+
+# Sources: razorpay.com/docs/payments/payments/test-cards (cards, the mock bank page OTP rule),
+# razorpay.com/docs/payments/payments/test-upi-details (success@razorpay /
+# failure@razorpay).
+knowledge: |
+  - Razorpay Checkout opens as a modal (an iframe from checkout.razorpay.com) over the shop. Use switch_to_frame to work inside it and switch back to "main" afterwards. It may first ask for a phone number and email: use the shop's test customer data or any valid-looking values (for example 9999999999 and test@example.com).
+  - Cards: get card data with get_test_card. Any future expiry and any CVV work in test mode. After Pay, Razorpay shows a mock bank page. If it asks for an OTP, type the get_otp code (any 4 to 10 digits succeeds; fewer than 4 digits, for example 123, fails the payment). If it shows Success and Failure buttons instead, click the one for the scenario you are testing.
+  - UPI: choose UPI, enter the UPI ID success@razorpay for a successful payment or failure@razorpay for a failed one. Netbanking and wallets open a mock page with Success and Failure options.
+  - Prices are in INR and Razorpay shows the amount in the modal: it must match the order total.
+  - Razorpay calls the shop's handler or redirect after payment; the shop must verify the payment signature on its server. If the shop confirms an order before Razorpay reports success, or after a failure, report it.
+
+checks:
+  - "The shop shows an order confirmation although the payment failed (failure@razorpay, failed OTP or the Failure button)."
+  - "The amount shown in Razorpay Checkout differs from the cart or order total."
+  - "Closing the Razorpay modal without paying leaves the order marked as paid, or the cart is lost."
+  - "After payment the success page shows an error, or the order is created twice when the page is reloaded."
+
+# Official Razorpay test cards (random CVV, a future expiry).
+test_cards:
+  success:
+    number: "5267318187975449"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Approved (Mastercard) after the mock bank page: type the get_otp code or click Success."
+  3ds:
+    number: "4718609108204366"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Domestic Visa credit card: the mock bank page asks for an OTP; type the get_otp code (4 to 10 digits) to approve."
+  3ds_failed:
+    number: "5267318187975449"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "On the mock bank page type a 3-digit OTP (for example 123) or click Failure. The payment fails and the order must not be confirmed."
+  debit:
+    number: "5104060000000008"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Approved (domestic Mastercard debit card) after the mock bank page."
+  foreign_card:
+    number: "5104015555555558"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "International Mastercard credit card. Approved only if the shop's Razorpay account accepts international cards; otherwise Razorpay rejects it and the shop must show the error."
+
+# Mock bank page: any OTP of 4-10 digits succeeds.
+otp: "1234"

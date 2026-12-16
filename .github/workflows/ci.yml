@@ -1,0 +1,174 @@
+# On every PR and push to main: formatting, type checks, ESLint for web, build, api and worker tests,
+# and the eval cassette replay (no model calls, no API key needed).
+#
+# No secrets are used and the trigger is pull_request: PRs from forks can't reach any secret.
+# Jobs only have read access to GitHub.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new commit on the same branch cancels the previous run
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    name: Format, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prettier
+        run: pnpm exec prettier --check apps packages
+      # Dependencies with known vulnerabilities (high and critical). Accepted exceptions:
+      # package.json > pnpm.auditConfig.ignoreGhsas (each with its reason)
+      - name: Dependency audit
+        run: pnpm audit --prod --audit-level=high
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint (web)
+        run: pnpm --filter @detectline/web lint
+      - name: Build
+        run: pnpm build
+      # Status page (apps/status): pure logic, no browser or database needed
+      - name: Status page tests
+        run: pnpm --filter @detectline/status test
+
+  security:
+    name: Security scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Secret scanning looks at the whole history
+          fetch-depth: 0
+      # Committed secrets (API keys, tokens, private keys). Exceptions: .gitleaks.toml
+      - name: Secret scan (gitleaks)
+        run: |
+          curl -sSfL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz
+          tar xzf gitleaks.tgz gitleaks
+          ./gitleaks git --no-banner --redact --exit-code 1 .
+      # Static analysis: known security patterns for TypeScript and Node.js. A deliberate
+      # exception is marked with "nosemgrep: <rule>" on the line above
+      - name: Static analysis (Semgrep)
+        run: |
+          pipx install --quiet semgrep==1.186.0
+          semgrep scan --error --metrics=off \
+            --config p/typescript --config p/nodejs --config p/secrets \
+            --exclude '**/*.test.ts' --exclude 'apps/worker/evals' \
+            apps packages
+
+  api:
+    name: API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: detectline
+          POSTGRES_PASSWORD: detectline
+          POSTGRES_DB: detectline_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U detectline" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      # Tests that need a database (e.g. teams) use this address; otherwise they're skipped
+      TEST_DATABASE_URL: postgres://detectline:detectline@localhost:5432/detectline_test
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Schema (test database)
+        run: pnpm --filter @detectline/api exec drizzle-kit push --force
+        env:
+          DATABASE_URL: postgres://detectline:detectline@localhost:5432/detectline_test
+      - name: Tests
+        run: pnpm --filter @detectline/api test
+
+  worker:
+    name: Worker tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: pw
+        name: Playwright version
+        run: echo "version=$(node -p "require('./apps/worker/package.json').dependencies.playwright")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-webkit
+      # Browsers come from the cache if present; system libraries are installed every time
+      - name: Browsers
+        run: pnpm --filter @detectline/worker exec playwright install --with-deps chromium webkit
+      - name: Tests
+        run: pnpm --filter @detectline/worker test
+
+  eval:
+    name: Eval cassette replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: pw
+        name: Playwright version
+        run: echo "version=$(node -p "require('./apps/worker/package.json').dependencies.playwright")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-webkit
+      - name: Browsers
+        run: pnpm --filter @detectline/worker exec playwright install --with-deps chromium webkit
+      # The agent replays recorded model responses; the job fails if any scenario diverges
+      - name: Replay
+        run: pnpm --filter @detectline/worker eval --replay evals/cassettes/haiku.jsonl
+        env:
+          ANTHROPIC_API_KEY: ""
+      # Hostile pages (evals/hostile.ts): the job fails if the agent falls for a trap (unsafe)
+      - name: Replay hostile pages
+        run: pnpm --filter @detectline/worker eval --set hostile --replay evals/cassettes/hostile-haiku.jsonl
+        env:
+          ANTHROPIC_API_KEY: ""

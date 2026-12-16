@@ -1,0 +1,32 @@
+# Dependency updates: weekly, minor updates grouped in one PR.
+# Security updates (Dependabot alerts) are separate and open right away.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # Major versions held back on purpose:
+    # - ioredis 6: BullMQ's types expect ioredis 5
+    # - eslint 10: eslint-config-next 15 doesn't support it (comes with Next 16)
+    # - @types/node: the runtime is Node 22 and the types are pinned to it
+    ignore:
+      - dependency-name: ioredis
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]

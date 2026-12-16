@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Checkout · Fernhill demo store</title>
+    <link rel="stylesheet" href="store.css" />
+    <script src="store.js" defer></script>
+  </head>
+  <body>
+    <p class="banner">
+      This is a demo store for trying Detectline. Nothing here is real and no payment is taken.
+    </p>
+    <header>
+      <a class="brand" href="index.html">Fernhill</a
+      ><a href="cart.html">Cart (<span id="cart-count">0</span>)</a>
+    </header>
+    <main>
+      <h1>Checkout</h1>
+      <p>Order total: <strong id="checkout-total"></strong></p>
+      <form id="checkout" class="checkout">
+        <label>Full name <input name="name" autocomplete="name" required /></label>
+        <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+        <label>Address <input name="address" autocomplete="street-address" required /></label>
+        <button type="submit">Place order</button>
+      </form>
+    </main>
+  </body>
+</html>

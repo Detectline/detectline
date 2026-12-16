@@ -1,0 +1,64 @@
+provider: paystack
+
+# Paystack Popup (inline.js, js.paystack.co) opens an iframe from checkout.paystack.com;
+# redirect payments also happen on checkout.paystack.com.
+detect:
+  repo: ["paystack", "@paystack/inline-js", "PAYSTACK_SECRET_KEY", "PAYSTACK_PUBLIC_KEY"]
+  page: ["js.paystack.co", "checkout.paystack.com", "paystack"]
+  urls: ["checkout.paystack.com", "js.paystack.co", "standard.paystack.co"]
+
+# The public key starts with pk_test_ in test mode and pk_live_ in live mode, and is visible on the page.
+environment:
+  sandbox: ["pk_test_[A-Za-z0-9]"]
+  live: ["pk_live_[A-Za-z0-9]"]
+
+# Source: paystack.com/docs/v2/developer-tools/integration/test-payments (cards, PIN, OTP,
+# bank account tests).
+knowledge: |
+  - Paystack checkout opens in an iframe from checkout.paystack.com (popup) or as a Paystack page (redirect). Use switch_to_frame when it is an iframe and switch back to "main" afterwards.
+  - Choose "Pay with Card" and get card data with get_test_card. Any future expiry works. Some test cards then ask for a PIN, an OTP or a phone number: get_test_card says which; the OTP is the get_otp code (123456).
+  - "Pay with Bank" in test mode: choose Zenith Bank, account number 0000000000, birthday 001 (when asked) and OTP 123456.
+  - Amounts are shown in the shop's currency (NGN, GHS, ZAR, KES or USD). The amount in Paystack's checkout must match the order total.
+  - Paystack sends the customer back to the shop's callback URL and confirms the payment by webhook; the shop must verify the transaction on its server before marking the order paid. If the order page says "pending" right after payment, reload it once before reporting it.
+
+checks:
+  - "The shop shows an order confirmation although Paystack declined the card."
+  - "The amount in Paystack's checkout differs from the cart or order total, or the currency is wrong."
+  - "Closing the Paystack popup without paying marks the order as paid, or loses the cart."
+  - "After returning from Paystack the success page shows an error, or reloading it creates a second order."
+
+# Official Paystack test cards (any future expiry date).
+test_cards:
+  success:
+    number: "4084084084084081"
+    expiry: "12/30"
+    cvc: "408"
+    holder: "Jane Doe"
+    expect: "Approved with no extra validation (Visa)."
+  3ds:
+    number: "5192602720584796"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Approved after a simulated bank authentication page: complete it to approve."
+  debit:
+    number: "5060666666666666666"
+    expiry: "12/30"
+    cvc: "123"
+    holder: "Jane Doe"
+    expect: "Approved Verve debit card: when asked, type PIN 1234, then the get_otp code (123456)."
+  insufficient_funds:
+    number: "4084080000670037"
+    expiry: "12/30"
+    cvc: "787"
+    holder: "Jane Doe"
+    expect: "Declined: insufficient funds. The order must not be confirmed."
+  do_not_honour:
+    number: "4084080000005408"
+    expiry: "12/30"
+    cvc: "001"
+    holder: "Jane Doe"
+    expect: "Declined. The order must not be confirmed and the customer should be able to try again."
+
+# Official test OTP
+otp: "123456"

@@ -1,0 +1,34 @@
+node_modules/
+.turbo/
+.next/
+dist/
+*.log
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Local Redis snapshot
+dump.rdb
+
+# TLS certificates and secrets on the server
+deploy/certs/
+deploy/secrets/
+# deploy/deploy.sh state on the server (current and previous release)
+.deploy/
+*.pem
+
+# Playwright output
+playwright-report/
+test-results/
+apps/worker/artifacts/
+apps/api/data/
+apps/worker/evals/results/
+
+# Temporary folder of the repro file tests
+apps/worker/.repro-tmp/
+
+# Cloudflare wrangler local state (apps/status)
+.wrangler/

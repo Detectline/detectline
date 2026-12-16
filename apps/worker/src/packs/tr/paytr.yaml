@@ -1,0 +1,50 @@
+provider: paytr
+
+# How we tell this provider is used in the project/on the page
+# (in the iFrame API the form is an iframe with id="paytriframe" loaded from
+# https://www.paytr.com/odeme/guvenli/<token>; the official sample code sizes it with iFrameResize)
+detect:
+  repo: ["paytr", "PAYTR_MERCHANT_ID"]
+  page: ["paytr.com", "paytriframe"]
+  urls: ["paytr.com"]
+
+# Knowledge added to the agent's prompt. Every item rests on PayTR's official documentation:
+# - Test cards and "test card details are filled in automatically in the iFrame API":
+#   https://dev.paytr.com/direkt-api/test-kart-bilgileri
+# - "The test card details are prefilled on the payment page, you don't need to enter them" and
+#   "complete the payment by clicking the Gönder button on the 3D Secure test page":
+#   https://dev.paytr.com/en/home/iframe-api-entegrasyon-sureci
+# - test_mode=1: https://dev.paytr.com/en/iframe-api/iframe-api-1-adim
+# - After payment the customer is redirected to merchant_ok_url / merchant_fail_url; the final result is
+#   POSTed separately to the server's notification URL, and the order must not be confirmed on the ok page
+#   (asynchronous): https://dev.paytr.com/en/direkt-api/direkt-api-1-adim, iframe-api-2-adim
+# PayTR doesn't publish a test card or 3D Secure code for declined / insufficient-funds payments, so the
+# pack has none (made-up data leads to false alarms).
+knowledge: |
+  - PayTR's hosted payment form (iFrame API) is an iframe from paytr.com. Use switch_to_frame to work inside it.
+  - In test mode PayTR fills in the test card details on its own payment form. Do not change them; just submit the payment.
+  - If the shop has its own card form instead (PayTR Direct API), use get_test_card with scenario "success". Only the card number and CVV must match; any cardholder name and future expiry date work.
+  - If a PayTR 3D Secure test page appears, complete it by clicking the "Gönder" (Send) button. No code is needed, so do not call get_otp.
+  - PayTR publishes no test cards for declined or insufficient-funds payments. Do not try to test a declined payment with PayTR test cards.
+  - Test cards only work while the shop's PayTR integration is in test mode. If PayTR rejects a test card, report that the store may not be in PayTR test mode instead of reporting a bug in the shop.
+  - After payment PayTR sends the customer to the shop's success or failure page. PayTR confirms the payment to the shop's server separately and a moment later, so an order page may briefly show the payment as pending. Reload it once before reporting that the order is unpaid.
+  - If PayTR's form shows an amount, it must match the cart or order total (installments may add interest). The success page must show the order with that amount.
+
+# Given to the agent as a checklist at the payment step (English)
+checks:
+  - "An amount shown on PayTR's payment form differs from the cart or order total."
+  - "After a successful payment the shop shows an error or the failure page, or the order stays unpaid after a reload."
+  - "The PayTR form does not load (empty frame or an error from PayTR), for example because the shop is not in PayTR test mode or its iframe token request failed."
+
+# Official PayTR test cards (https://dev.paytr.com/direkt-api/test-kart-bilgileri).
+# All three cards on the page (4355 0843 5508 4358, 5406 6754 0667 5403, 9792 0303 9444 0796) are
+# "PAYTR TEST", 12/30, CVV 000; the page doesn't distinguish by scenario. Card number and CVV are required,
+# name and expiry can be any value. The agent is given the first card.
+test_cards:
+  success:
+    number: "4355084355084358"
+    expiry: "12/30"
+    cvc: "000"
+    holder: "PAYTR TEST"
+    expect: "Approved. On the 3D Secure test page click Gönder."
+# The 3D Secure test page asks for no code (a "Gönder" button): no otp field on purpose.

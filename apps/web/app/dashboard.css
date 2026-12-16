@@ -1,0 +1,640 @@
+/* Dashboard look: site colors, sharp corners, thin lines; color in the heading background and cards. */
+.shell {
+  --line: var(--hair);
+  --card-r: 4px;
+  --app-bg: var(--ice);
+  --side-bg: var(--paper);
+  --live: #a15c07;
+  --live-bg: rgba(240, 166, 64, 0.16);
+  --warn-bg: rgba(240, 166, 64, 0.14);
+  --warn-line: rgba(240, 166, 64, 0.4);
+  --ok: var(--pass-ink);
+  --ok-bg: color-mix(in srgb, var(--pass) 14%, transparent);
+  --danger-ink: var(--bug-ink);
+  --danger-line: color-mix(in srgb, var(--bug) 40%, transparent);
+  --pop-shadow: 0 24px 60px -18px rgb(10 12 60 / 0.5);
+  background: var(--app-bg);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+html[data-theme="dark"] .shell {
+  --live: #f0a640;
+}
+
+/* Sidebar */
+.shell .side {
+  border-right: 1px solid var(--line);
+  background:
+    radial-gradient(130% 34% at 0% 100%, rgb(154 107 255 / 0.28), transparent),
+    radial-gradient(120% 26% at 100% 0%, rgb(79 92 240 / 0.2), transparent), var(--side-bg);
+  color: var(--slate);
+}
+
+.side__logo img {
+  width: 124px;
+  height: auto;
+}
+
+.shell .side__collapse {
+  border-color: var(--line);
+  border-radius: 2px;
+}
+
+.shell .side__collapse:hover,
+.shell .side__signout:hover,
+.shell .side__item:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.shell .side__item {
+  border-radius: 2px;
+  font-size: 15px;
+}
+
+.shell .side__item[aria-current="page"] {
+  background: color-mix(in srgb, var(--blue) 18%, transparent);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.shell .side__item[aria-current="page"] svg {
+  color: var(--blue);
+}
+
+.shell .side__item[aria-current="page"]::before {
+  top: 0;
+  bottom: 0;
+}
+
+.shell .side__user {
+  border-top-color: var(--line);
+}
+
+.shell .side__avatar {
+  border-radius: 2px;
+}
+
+.shell .side__who strong {
+  color: var(--ink);
+}
+
+/* Page: the brand image behind the heading */
+.shell__main {
+  position: relative;
+  isolation: isolate;
+}
+
+.shell__main::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 380px;
+  background: url("/brand/bg.jpg") 80% 20% / cover;
+  mask-image:
+    linear-gradient(#000 25%, transparent), linear-gradient(90deg, rgb(0 0 0 / 0.12) 25%, #000 90%);
+  mask-composite: intersect;
+  opacity: 0.62;
+  content: "";
+}
+
+html[data-theme="dark"] .shell__main::before {
+  opacity: 0.5;
+}
+
+.shell .page {
+  width: 100%;
+  max-width: 1680px;
+  padding: 48px 40px 88px;
+}
+
+.shell .page__head {
+  margin-bottom: 32px;
+}
+
+.shell .page__head h1 {
+  font-size: 44px;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.shell .page__head--run h1 {
+  font-size: 34px;
+}
+
+.shell .page__head p,
+.shell .backlink,
+.shell .section-label {
+  color: var(--ink);
+}
+
+.shell h2,
+.shell h3 {
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.shell .card h2 {
+  font-size: 22px;
+}
+
+.shell .card {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+}
+
+.shell .card--quiet,
+.shell .seg {
+  background: var(--hover);
+}
+
+.shell .page .notice {
+  background-color: color-mix(in srgb, var(--paper) 90%, transparent);
+}
+
+/* Number tiles: each in its own color */
+.shell .tile {
+  gap: 6px;
+  padding: 22px 24px;
+  border-color: var(--line);
+  background:
+    radial-gradient(110% 120% at 0% 0%, var(--tint, rgb(79 92 240 / 0.3)), transparent 75%),
+    var(--paper);
+}
+
+.shell .tile:nth-child(2) {
+  --tint: rgb(219 122 217 / 0.32);
+}
+
+.shell .tile:nth-child(3) {
+  --tint: rgb(63 207 149 / 0.26);
+}
+
+.shell .tile:nth-child(4) {
+  --tint: rgb(154 107 255 / 0.32);
+}
+
+.shell .tile__value {
+  font-size: 40px;
+  letter-spacing: -0.03em;
+}
+
+.shell .tile__sub,
+.shell .tile__link,
+.shell .delta {
+  color: var(--slate);
+}
+
+.shell .delta--up {
+  color: var(--pass-ink);
+}
+
+.shell .delta--down {
+  color: var(--bug-ink);
+}
+
+/* First use and demo: cards in the brand color */
+.shell :is(.getstarted, .demo-store, .card--onboard) {
+  border-color: color-mix(in srgb, var(--blue) 40%, transparent);
+  background:
+    radial-gradient(60% 130% at 100% 0%, rgb(154 107 255 / 0.34), transparent),
+    radial-gradient(50% 120% at 60% 120%, rgb(219 122 217 / 0.24), transparent), var(--paper);
+}
+
+.getstarted__bar span {
+  background: var(--brand);
+}
+
+.getstarted__mark,
+.shell .steps li::before {
+  border-radius: 2px;
+}
+
+.shell .getstarted__step.is-current .getstarted__mark,
+.shell .steps li::before {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #fff;
+}
+
+/* Small parts */
+.shell .badge {
+  border-radius: 2px;
+}
+
+.shell .badge--live {
+  background: var(--live-bg);
+  color: var(--live);
+}
+
+.shell .badge--muted {
+  background: var(--hover);
+}
+
+.shell .live-dot {
+  background: var(--live);
+}
+
+.shell .notice--live {
+  border-color: var(--warn-line);
+  background-image: linear-gradient(var(--live-bg), var(--live-bg));
+}
+
+.shell .seg button[aria-pressed="true"] {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.shell .dtable {
+  font-size: 15px;
+}
+
+.shell .dtable thead th {
+  font-size: 13px;
+}
+
+.shell .dtable tbody tr:hover {
+  background: var(--hover);
+}
+
+.shell :is(.notes__select, .notes__input) {
+  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+  border-radius: 2px;
+  background: var(--ice);
+}
+
+.shell :is(.notes__select, .notes__input):focus-visible {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 25%, transparent);
+}
+
+.shell .teammark:not(.teammark--logo) {
+  border-radius: 2px;
+  background: var(--brand);
+  color: #fff;
+}
+
+.shell .chart__grid {
+  stroke: var(--hair);
+}
+
+.shell .modal {
+  border-radius: 6px;
+}
+
+.shell .modal::backdrop,
+.shell .shell__scrim {
+  background: rgb(11 14 38 / 0.6);
+}
+
+.env-banner {
+  border-radius: 3px;
+}
+
+html[data-theme="dark"] .env-banner {
+  border-color: rgba(240, 166, 64, 0.3);
+  background: #2a2112;
+  color: #f0a640;
+}
+
+@media (max-width: 860px) {
+  .shell .page {
+    padding: 28px 16px 64px;
+  }
+
+  .shell .page__head {
+    flex-wrap: wrap;
+  }
+
+  .shell .page__head h1 {
+    font-size: 34px;
+  }
+
+  .shell .mobilebar {
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4);
+  }
+}
+
+@media (max-width: 520px) {
+  .shell .tile {
+    padding: 16px;
+  }
+
+  .shell .tile__value {
+    font-size: 30px;
+  }
+}
+
+/* Three number tiles side by side on wide screens */
+@media (min-width: 1500px) {
+  .shell .tiles--3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Tables scroll inside themselves on narrow screens; hidden labels don't overflow the page */
+.shell .table-wrap {
+  position: relative;
+  max-width: 100%;
+}
+
+.shell .table-wrap .notes__select {
+  min-width: 120px;
+}
+
+.shell .compare__head {
+  margin-bottom: 20px;
+}
+
+.shell textarea.notes__input {
+  width: 100%;
+}
+
+.shell input[type="checkbox"] {
+  flex: none;
+  accent-color: var(--blue);
+}
+
+.shell label.notes__addrow:has(> input[type="checkbox"]) {
+  flex-wrap: nowrap;
+}
+
+.shell .notes__select {
+  max-width: 100%;
+}
+
+/* Test page: API cost (RunCost) */
+.runcost__total {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.runcost__rows {
+  display: grid;
+  margin: 4px 0 0;
+}
+
+.runcost__rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.runcost__rows > div:first-child {
+  border-top: 0;
+}
+
+.runcost__rows dt {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.runcost__rows dt small {
+  color: var(--slate);
+  font-size: 12px;
+}
+
+.runcost__rows dd {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin: 0;
+  color: var(--slate);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.runcost__rows dd b {
+  min-width: 64px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.runcost__rows dd b.runcost__plain {
+  min-width: 0;
+  font-weight: 500;
+}
+
+@media (max-width: 560px) {
+  .runcost__rows > div {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+.dtable__cost {
+  display: block;
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Settings: password card (PasswordCard) */
+.password-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.password-card__row .card__note {
+  margin: 0;
+}
+
+/* Password dialog: steps slide side by side, the height follows the active step */
+.pwmodal {
+  width: min(420px, calc(100vw - 32px));
+  overflow: hidden;
+  overflow: clip;
+}
+
+/* clip: a focused field mustn't scroll the hidden overflow and cut off the heading */
+.pwmodal__viewport {
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+  transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pwmodal__panel {
+  position: absolute;
+  inset: 0 0 auto 0;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease,
+    filter 0.24s ease,
+    visibility 0s linear 0.42s;
+}
+
+.pwmodal__panel:not(.is-active) {
+  visibility: hidden;
+}
+
+/* The incoming step appears a little after the outgoing one starts fading */
+.pwmodal__panel.is-active {
+  position: relative;
+  transform: none;
+  opacity: 1;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease 0.08s,
+    filter 0.3s ease 0.08s;
+}
+
+.pwmodal__panel.is-before {
+  transform: translateX(-28%);
+  opacity: 0;
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.pwmodal__panel.is-after {
+  transform: translateX(28%);
+  opacity: 0;
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+.pwmodal__code.notes__input {
+  height: 56px;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: 0.42em;
+  text-align: center;
+  padding-left: 0.42em;
+}
+
+.pwmodal__code::placeholder {
+  color: var(--mist);
+  opacity: 0.45;
+}
+
+.pwmodal__resend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+  color: var(--mist);
+  font-size: 13px;
+}
+
+.pwmodal__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.pwmodal__link:disabled {
+  color: var(--mist);
+  text-decoration: none;
+  cursor: default;
+}
+
+.pwmodal__done {
+  justify-items: center;
+  text-align: center;
+}
+
+.pwmodal__done .modal__note {
+  margin-top: -8px;
+}
+
+.pwmodal__done .modal__actions {
+  justify-self: stretch;
+}
+
+.pwmodal__check {
+  width: 52px;
+  height: 52px;
+  margin-top: 6px;
+  fill: none;
+  stroke: var(--ok-ink, #16a34a);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pwmodal__check circle {
+  stroke-dasharray: 132;
+  stroke-dashoffset: 132;
+  opacity: 0.35;
+}
+
+.pwmodal__check path {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+}
+
+.is-active .pwmodal__check circle {
+  animation: pw-draw 0.5s 0.15s ease-out forwards;
+}
+
+.is-active .pwmodal__check path {
+  animation: pw-draw 0.32s 0.5s ease-out forwards;
+}
+
+@keyframes pw-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.password-card__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--slate);
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwmodal__viewport,
+  .pwmodal__panel {
+    transition: none;
+  }
+
+  .pwmodal__check circle,
+  .pwmodal__check path {
+    stroke-dashoffset: 0;
+    animation: none !important;
+  }
+}
+
+/* Confirm dialog (ConfirmDialog): the verification field and the resend link */
+.confirm__body p + p {
+  margin-top: 8px;
+}
+
+.confirm__stepup {
+  display: grid;
+  gap: 10px;
+}
+
+.confirm__hint {
+  color: var(--slate);
+  font-size: 14px;
+}
+
+.confirm__resend {
+  justify-self: start;
+  font-size: 13px;
+}

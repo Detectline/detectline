@@ -1,0 +1,103 @@
+provider: mercadopago
+
+# Checkout Bricks / Checkout API card fields come with sdk.mercadopago.com/js/v2 (secure fields
+# iframes); Checkout Pro opens under mercadopago.com.(br|ar|mx|...) /checkout.
+detect:
+  repo: ["mercadopago", "@mercadopago/sdk-react", "MERCADOPAGO_ACCESS_TOKEN", "MP_ACCESS_TOKEN"]
+  page: ["sdk.mercadopago.com", "mercadopago.com"]
+  urls:
+    [
+      "sdk.mercadopago.com",
+      "mercadopago.com",
+      "mercadolibre.com/checkout",
+      "mercadopago.com/checkout",
+    ]
+
+# Test credentials used to have a TEST- prefix; test users' keys now start with APP_USR- too, so the live
+# environment can't be reliably told from the page: no live pattern.
+environment:
+  sandbox: ["TEST-[0-9a-f]{8}-", "sandbox\\.mercadopago\\.com"]
+  live: []
+
+# Sources: mercadopago.com.br/developers/es/docs/checkout-bricks/.../test/cards (cards and the result via
+# cardholder name: APRO, OTHE, CONT, CALL, FUND, SECU, EXPI, LOCK, BLAC...),
+# mercadopago.com.ar/developers/es/docs/checkout-api-orders/resources/test-cards.
+knowledge: |
+  - Mercado Pago decides the test result from the cardholder name, not the card number. get_test_card returns the name to type (for example APRO for approved, FUND for insufficient funds). Type it exactly in the name field ("Nombre del titular" / "Nome do titular").
+  - Card fields from Checkout Bricks or Checkout API are iframes from sdk.mercadopago.com; use switch_to_frame for each, then switch back to "main". Checkout Pro is a separate Mercado Pago page.
+  - The form asks for an identity document. Brazil: type CPF with number 12345678909. Argentina: DNI 12345678. Other countries: use the document type the form offers with any valid-looking number.
+  - The test cards differ by country. The pack's cards are Brazil's; in Argentina use Visa 4509 9535 6623 3704 or Mastercard 5031 7557 3453 0604 (security code 123, expiry 11/30) with the same cardholder names.
+  - Installments ("cuotas" / "parcelas") may cost more than the order total because of interest; that is not a bug unless the shop promises interest-free installments.
+  - Checkout Pro may ask the buyer to sign in to Mercado Pago. If you cannot continue as a guest with a card, stop there and say in the summary that payment could not be tested without a Mercado Pago test buyer account.
+  - "Pending" results (CONT) must not be shown as paid: the shop should say the payment is being processed.
+  - Pix and boleto (Brazil) show a code or slip to pay later: the order must stay pending, not paid.
+
+checks:
+  - "The shop shows an order confirmation although Mercado Pago rejected the payment."
+  - "A pending payment (CONT, Pix or boleto not yet paid) is shown to the customer as paid."
+  - "The amount charged by Mercado Pago differs from the cart or order total for a single payment."
+  - "After returning from Checkout Pro the cart is lost or the page shows an error."
+  - "Clicking pay twice, or reloading the return page, places a second order."
+
+# Official Mercado Pago test cards (Brazil). The result comes from the cardholder name.
+test_cards:
+  success:
+    number: "4235647728025682"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "APRO"
+    expect: "Approved (type APRO as the cardholder name; Brazil: CPF 12345678909)."
+  debit:
+    number: "5067766783888311"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "APRO"
+    expect: "Approved with the Elo debit card (cardholder name APRO, CPF 12345678909). No installments."
+  amex:
+    number: "375365153556885"
+    expiry: "11/30"
+    cvc: "1234"
+    holder: "APRO"
+    expect: "Approved (American Express, 4-digit security code; cardholder name APRO)."
+  insufficient_funds:
+    number: "4235647728025682"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "FUND"
+    expect: "Rejected: insufficient funds (cardholder name FUND). The order must not be confirmed."
+  invalid_cvc:
+    number: "4235647728025682"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "SECU"
+    expect: "Rejected: invalid security code (cardholder name SECU). The order must not be confirmed."
+  expired_card:
+    number: "4235647728025682"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "EXPI"
+    expect: "Rejected: expiration date problem (cardholder name EXPI). The order must not be confirmed."
+  do_not_honour:
+    number: "4235647728025682"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "CALL"
+    expect: "Rejected: the bank requires the buyer to authorize the payment (cardholder name CALL). The order must not be confirmed."
+  lost_card:
+    number: "4235647728025682"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "LOCK"
+    expect: "Rejected: card disabled (cardholder name LOCK). A generic decline message is correct."
+  fraud_suspect:
+    number: "4235647728025682"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "BLAC"
+    expect: "Rejected: blacklisted (cardholder name BLAC). A generic decline message is correct."
+  general_error:
+    number: "4235647728025682"
+    expiry: "11/30"
+    cvc: "123"
+    holder: "OTHE"
+    expect: "Rejected by a general error (cardholder name OTHE, CPF 12345678909). The shop should show an error and let the customer retry."

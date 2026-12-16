@@ -1,0 +1,11 @@
+# Secret scanning (gitleaks in CI). Default rules, except fake keys in test files and eval
+# cassettes (recorded model responses).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures and recorded eval cassettes"
+paths = [
+  '''\.test\.ts$''',
+  '''^apps/worker/evals/cassettes/''',
+]

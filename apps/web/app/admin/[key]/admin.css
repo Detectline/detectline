@@ -1,0 +1,256 @@
+/* Admin panel: uses the dashboard's card, table and badge styles; these are additions */
+/* The dashboard's dark sidebar (.shell/.side) and cards; panel-specific additions below */
+.admin-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #4f5cf0, #b05cf5);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.admin-shell .side__top {
+  gap: 10px;
+  justify-content: flex-start;
+}
+
+.admin-shell .mobilebar .admin-pill {
+  margin-left: 8px;
+}
+
+.admin-pill--light {
+  justify-self: start;
+  margin-bottom: 4px;
+}
+
+/* Lock screen: the same silk background and card as the sign-in pages */
+/* No site menu on top: no -60px offset or menu space needed */
+.admin-unlock-page.hero--fill {
+  margin-top: 0;
+  padding: 48px 0;
+}
+
+.admin-unlock .btn--glass {
+  width: 100%;
+}
+
+.admin-input--code {
+  font-family: var(--font-mono), monospace;
+  font-size: 22px !important;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+/* Suspend / stop: red text, not filled red (easier on the eyes in a table) */
+.admin-danger {
+  color: #e5484d;
+}
+
+.admin-danger:hover {
+  border-color: rgba(229, 72, 77, 0.45);
+  background: rgba(229, 72, 77, 0.08);
+  color: #e5484d;
+}
+
+/* Daily usage chart */
+.dbars {
+  position: relative;
+  margin-top: 6px;
+}
+
+.dbars__svg {
+  display: block;
+  width: 100%;
+  height: 220px;
+  overflow: visible;
+}
+
+.dbars__grid {
+  stroke: var(--line);
+  stroke-dasharray: 2 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.dbars__zero {
+  stroke: color-mix(in srgb, var(--ink) 30%, transparent);
+  vector-effect: non-scaling-stroke;
+}
+
+.dbars__hit {
+  fill: transparent;
+}
+
+.dbars__bar {
+  transition: opacity 0.15s;
+}
+
+.dbars__bar.is-up {
+  fill: #4f5cf0;
+}
+
+.dbars__svg:hover .dbars__bar:not(.is-hover) {
+  opacity: 0.45;
+}
+
+.dbars__axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  color: var(--slate);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dbars__tip {
+  position: absolute;
+  top: -6px;
+  display: grid;
+  gap: 2px;
+  min-width: 160px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 8px 24px rgba(17, 20, 70, 0.12);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.dbars__tip strong {
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+
+.dbars__tip span {
+  color: var(--slate);
+}
+
+.dbars__tip b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.admin-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.admin-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--slate);
+  font-size: 12px;
+}
+
+.admin-input {
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ice);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.admin-input--code {
+  width: 100%;
+  height: 44px;
+  font-family: var(--font-mono), monospace;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+.admin-error {
+  color: #e5484d;
+  font-size: 13px;
+}
+
+.admin-ok {
+  color: var(--slate);
+  font-size: 13px;
+}
+
+.admin-secret {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font-family: var(--font-mono), monospace;
+}
+
+.admin-members {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.admin-details {
+  max-width: 360px;
+  overflow: hidden;
+  color: var(--slate);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Long names or emails mustn't overflow the table (old records may have names over 100 characters) */
+.admin-page .dtable td {
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .dtable td strong,
+.admin-members span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.admin-note {
+  color: var(--slate);
+  font-size: 14px;
+}
+
+.admin-page .tile--balance .tile__sub {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.admin-page .tile--balance .tile__value {
+  color: #fff;
+}
+
+/* Segmented links */
+.admin-seg a {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 3px;
+  color: var(--slate);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.admin-seg a[aria-current="page"] {
+  background: var(--paper);
+  color: var(--ink);
+}

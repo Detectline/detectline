@@ -1,0 +1,36 @@
+provider: param
+
+# ParamPOS (TURK Elektronik Para). The 3D Secure page opens from testpos.param.com.tr in the test
+# environment and pos.param.com.tr in live (dev.param.com.tr).
+detect:
+  repo: ["param.com.tr", "turkpos", "PARAM_CLIENT_CODE", "PARAM_GUID"]
+  page: ["param.com.tr", "parampos", "turkpos"]
+  urls: ["param.com.tr"]
+
+environment:
+  sandbox: ["test(?:pos|posws|emapi)\\.param\\.com\\.tr"]
+  live: ["(?<![a-z0-9-])pos\\.param\\.com\\.tr"]
+
+# Param doesn't publish a public test card list or a 3D Secure test code. The card below appears in the
+# test environment sample request of Param's official API docs
+# (https://dev.param.com.tr/en/cuzdan/pos, CreditCardTopUp_3dSecure: 4446763125813623,
+# "Test Deneme", 12/2026, CVC 000). No decline card or OTP: made-up data leads to false alarms.
+knowledge: |
+  - ParamPOS card payments are taken on the shop's own card form, and 3D Secure opens a Param or bank page (an address on param.com.tr). Use switch_to_frame if the 3D Secure page is in an iframe.
+  - Param does not publish test cards for declined payments or a public 3D Secure test code. Use get_test_card with scenario "success" only, and do not try to test a declined payment with Param test cards.
+  - If the 3D Secure page asks for a code that you don't have, stop there and say in the summary that the payment could not be completed in Param's test environment. Do not report it as a bug in the shop.
+  - If Param rejects the test card, the shop may not be connected to Param's test environment. Report that instead of a bug in the shop.
+  - After payment the shop's result page must show the order with the amount charged; installments may add interest.
+
+checks:
+  - "The shop shows an order confirmation although Param or the bank declined the payment."
+  - "The installment options or amounts do not match the cart total."
+  - "After 3D Secure the customer is signed out, the cart is lost or the result page shows an error."
+
+test_cards:
+  success:
+    number: "4446763125813623"
+    expiry: "12/26"
+    cvc: "000"
+    holder: "Test Deneme"
+    expect: "Should be approved in Param's test environment (the card from Param's API documentation). If it is declined, the shop may not be using Param's test environment."

@@ -1,0 +1,166 @@
+# Every commit on main: images are built once and pushed to GHCR, then deployed to staging.
+# Promoting to production is separate and needs approval: promote.yml. Setup: docs/ARCHITECTURE.md.
+#
+# Triggered when CI finishes; runs only for pushes to main with a successful CI. Kept apart from
+# CI because CI cancels older runs when a new commit lands, and a running deploy must not be cut
+# short. Here runs on main wait in line and are never cancelled.
+#
+# On PRs (when a Dockerfile or dependencies change) images are only built, never pushed:
+# a broken Dockerfile shows up before it reaches main.
+#
+# Every image pushed to GHCR carries an SBOM (SPDX) and provenance (SLSA, mode=max) and is signed
+# keylessly with cosign (GitHub OIDC). promote.yml checks the signature comes from this workflow
+# on main before shipping to production.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths:
+      - "apps/*/Dockerfile"
+      - ".dockerignore"
+      - "**/package.json"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/deploy.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io/detectline
+  # In workflow_run, github.sha is main's current tip, not the commit CI tested
+  SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+
+jobs:
+  images:
+    name: Image (${{ matrix.service }})
+    # A PR from a fork whose branch is named "main" can't arrive here as a push
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+      # Keyless cosign signing: GitHub's OIDC token gets a short-lived certificate from Sigstore
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, web, worker]
+    env:
+      PUSH: ${{ github.event_name == 'workflow_run' }}
+      IMAGE: ghcr.io/detectline/detectline-${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+      - uses: docker/setup-buildx-action@v4
+      # Tokens of fork PRs can't read packages: build without the cache
+      - name: Log in to GHCR
+        if: env.PUSH == 'true' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Cache in GHCR (:buildcache): the Actions cache is 10 GB per repo and the worker image ~4 GB
+      - uses: docker/build-push-action@v7
+        id: build
+        with:
+          context: .
+          file: apps/${{ matrix.service }}/Dockerfile
+          platforms: linux/amd64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ env.IMAGE }}:sha-${{ env.SHA }}
+          # The source label links the package to the repo: access comes from the repo, GITHUB_TOKEN can read it
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ env.SHA }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: ${{ env.PUSH == 'true' && format('type=registry,ref={0}:buildcache,mode=max', env.IMAGE) || '' }}
+          # The component list and build record are stored with the image (only for pushed images)
+          sbom: ${{ env.PUSH == 'true' }}
+          provenance: ${{ env.PUSH == 'true' && 'mode=max' || 'false' }}
+      - uses: sigstore/cosign-installer@v4
+        if: env.PUSH == 'true'
+      # Sign the digest, not the tag: exactly the built image is signed
+      - name: Sign image
+        if: env.PUSH == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+
+  staging:
+    name: Staging
+    needs: images
+    # Skipped until a server is ready: repo variable STAGING_ENABLED=true (docs/ARCHITECTURE.md)
+    if: github.event_name == 'workflow_run' && vars.STAGING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL || 'https://staging.detectline.ai' }}
+    permissions:
+      contents: read
+      packages: read
+      deployments: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.detectline.ai' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+      # Records that this commit runs on staging: promote.yml only ships commits with such a record to
+      # production. The environment's own automatic record isn't used because it shows github.sha
+      # (main's tip), not the deployed commit.
+      - name: Start deployment record
+        id: record
+        # required_contexts is empty: the commit's checks aren't queried again here (CI already passed)
+        run: |
+          id=$(jq -n --arg ref "$SHA" '{ref: $ref, environment: "staging", task: "staging-check",
+                auto_merge: false, required_contexts: [], production_environment: false}' \
+            | gh api "repos/${{ github.repository }}/deployments" --input - --jq .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          gh api "repos/${{ github.repository }}/deployments/$id/statuses" -f state=in_progress >/dev/null
+      - name: Deploy
+        run: .github/scripts/remote-deploy.sh deploy "$SHA"
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # From outside, through Cloudflare: DNS, certificate chain and Access. Skipped when no Access
+      # service token is set (deploy.sh already checked on the server).
+      - name: Check from outside
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          if [ -z "$CF_ACCESS_CLIENT_ID" ]; then
+            echo "::notice::CF_ACCESS_CLIENT_ID is not set, external check skipped"
+            exit 0
+          fi
+          headers=$(curl -fsS --retry 5 --retry-delay 5 -o /dev/null -D - \
+            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" "$STAGING_URL/")
+          echo "$headers" | tr -d '\r' | grep -qi '^x-robots-tag: noindex' \
+            || { echo "::error::staging is missing the noindex header"; exit 1; }
+      - name: Finish deployment record
+        if: always() && steps.record.outputs.id
+        run: |
+          state=${{ job.status == 'success' && 'success' || 'failure' }}
+          gh api "repos/${{ github.repository }}/deployments/${{ steps.record.outputs.id }}/statuses" \
+            -f state="$state" -f environment_url="$STAGING_URL" >/dev/null

@@ -1,0 +1,46 @@
+{
+  "name": "@detectline/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio",
+    "start": "node --import tsx src/index.ts",
+    "webhooks:dev": "tsx scripts/smee.ts",
+    "test": "tsx --test --test-concurrency=1 \"src/**/*.test.ts\"",
+    "training-labels": "tsx scripts/training-labels.ts",
+    "pull-traces": "tsx scripts/pull-traces.ts",
+    "db-backup": "tsx scripts/db-backup.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1175.0",
+    "@detectline/shared": "workspace:*",
+    "@fastify/cors": "^11.0.0",
+    "@fastify/rate-limit": "^11.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@octokit/app": "^16.1.4",
+    "@octokit/core": "^7.0.8",
+    "@octokit/webhooks": "^14.2.0",
+    "better-auth": "^1.7.27",
+    "bullmq": "^5.52.0",
+    "dotenv": "^16.5.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.3.0",
+    "ioredis": "^5.6.0",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.16.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.15.0",
+    "drizzle-kit": "^0.31.0",
+    "smee-client": "^5.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0"
+  }
+}
