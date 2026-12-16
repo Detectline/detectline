@@ -22,7 +22,7 @@
     "@detectline/shared": "workspace:*",
     "axe-core": "4.14.0",
     "bullmq": "^5.52.0",
-    "dotenv": "^16.5.0",
+    "dotenv": "^18.0.10",
     "ioredis": "^5.6.0",
     "playwright": "1.65.1",
     "yaml": "^2.8.0"
