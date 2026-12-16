@@ -20,6 +20,8 @@
   <a href="https://detectline.ai/docs">Docs</a>
   &nbsp;&nbsp;
   <a href="docs/ARCHITECTURE.md">Architecture</a>
+  &nbsp;&nbsp;
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 <br>
@@ -47,7 +49,7 @@ cp .env.example .env && docker compose up -d
 pnpm --filter @detectline/api db:push && pnpm dev
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the pieces fit together, and [CONTRIBUTING.md](CONTRIBUTING.md) for the branch flow and what a pull request needs.
 
 ## License
 
